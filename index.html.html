@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Manik | Stock Adjustment POS</title>
+<style>
+:root{--blue:#1769aa;--navy:#12304a;--bg:#f3f6fa;--ink:#1d2939;--muted:#667085;--line:#e5eaf0;--green:#16834a;--red:#c0392b}
+*{box-sizing:border-box}body{margin:0;font-family:Arial,Helvetica,sans-serif;background:var(--bg);color:var(--ink)}
+button,input,select,textarea{font:inherit}button{cursor:pointer;border:0;border-radius:9px;padding:10px 14px;font-weight:700}
+.primary{background:var(--blue);color:white}.secondary{background:#eaf2fb;color:var(--blue)}.danger{background:#fff0ef;color:var(--red)}.muted{color:var(--muted)}
+#login{min-height:100vh;display:grid;place-items:center;padding:20px}.login-card{background:white;width:min(390px,100%);padding:30px;border-radius:18px;box-shadow:0 12px 40px #16324f18}.login-card h1{margin:0 0 8px;color:var(--navy)}.login-card p{color:var(--muted);line-height:1.5}
+input,select,textarea{width:100%;border:1px solid #d6dee8;border-radius:9px;padding:11px;background:#fff;color:var(--ink)}label{display:block;font-size:13px;font-weight:700;margin:12px 0 6px}
+header{background:var(--navy);color:white;padding:15px 22px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}header h2{margin:0;font-size:20px}header small{color:#c8d8e7}
+main{max-width:1200px;margin:22px auto;padding:0 16px}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:18px}.stat,.panel{background:white;border:1px solid var(--line);border-radius:14px;padding:17px;box-shadow:0 3px 12px #1d293908}.stat span{display:block;color:var(--muted);font-size:13px}.stat strong{display:block;font-size:26px;margin-top:8px;color:var(--navy)}
+.layout{display:grid;grid-template-columns:360px 1fr;gap:16px}.panel h3{margin:0 0 12px}.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}.full{grid-column:1/-1}.preview{width:76px;height:76px;object-fit:cover;border-radius:10px;border:1px solid var(--line);background:#f7f9fc;margin-top:8px}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}.product-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(175px,1fr));gap:11px}.product{border:1px solid var(--line);border-radius:12px;padding:11px;display:flex;gap:10px;min-width:0}.product img{width:62px;height:62px;object-fit:cover;border-radius:8px;background:#f2f4f7}.product .info{min-width:0;flex:1}.product b{display:block;overflow-wrap:anywhere}.product small{color:var(--muted)}.balance{font-weight:800;color:var(--green);margin-top:5px}.toolbar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}.toolbar input{max-width:260px}.table-wrap{overflow:auto}table{width:100%;border-collapse:collapse;min-width:680px}th,td{text-align:left;padding:11px 9px;border-bottom:1px solid var(--line);font-size:13px}th{background:#f7f9fc;color:#475467}.plus{color:var(--green);font-weight:700}.minus{color:var(--red);font-weight:700}.empty{text-align:center;color:var(--muted);padding:25px}.notice{font-size:12px;color:var(--muted);line-height:1.5;margin-top:14px}
+@media(max-width:850px){.layout{grid-template-columns:1fr}.stats{grid-template-columns:1fr 1fr 1fr}}@media(max-width:520px){header{padding:14px}.stats{grid-template-columns:1fr 1fr}.stat:last-child{grid-column:1/-1}.form-grid{grid-template-columns:1fr}.full{grid-column:auto}.toolbar input{max-width:none;flex:1}}
+</style>
+</head>
+<body>
+<section id="login">
+ <div class="login-card">
+  <h1>Stock Adjustment</h1><p>Sign in to manage product stock.</p>
+  <label for="username">Username</label><input id="username" autocomplete="username" placeholder="Enter username">
+  <label for="password">Password</label><input id="password" type="password" autocomplete="current-password" placeholder="Enter password" onkeydown="if(event.key==='Enter')login()">
+  <button class="primary" style="width:100%;margin-top:16px" onclick="login()">Login</button>
+  <p id="loginError" style="color:#c0392b;min-height:18px"></p>
+  <div class="notice">Demo login screen only. Because this is a static GitHub Pages website, credentials stored in HTML/JavaScript are visible to anyone who inspects the source code. Do not use it to protect confidential inventory data.</div>
+ </div>
+</section>
+<div id="app" hidden>
+<header><div><h2>Stock Adjustment POS</h2><small>Inventory control • Signed in as manik</small></div><button class="secondary" onclick="logout()">Logout</button></header>
+<main>
+ <div class="stats">
+  <div class="stat"><span>Total Products</span><strong id="totalProducts">0</strong></div>
+  <div class="stat"><span>Total Stock Quantity</span><strong id="totalQty">0</strong></div>
+  <div class="stat"><span>Low Stock (5 or less)</span><strong id="lowStock">0</strong></div>
+ </div>
+ <div class="layout">
+  <section class="panel">
+   <h3 id="productFormTitle">Add New Product</h3>
+   <div class="form-grid">
+    <div class="full"><label>Product Name *</label><input id="pName" placeholder="e.g. Power Tiller"></div>
+    <div><label>Item Code</label><input id="pCode" placeholder="Optional"></div>
+    <div><label>Opening Stock</label><input id="pStock" type="number" min="0" step="1" value="0"></div>
+    <div class="full"><label>Product Picture</label><input id="pImage" type="file" accept="image/*" onchange="previewImage(event)"><img id="imagePreview" class="preview" alt="Product preview" hidden></div>
+   </div>
+   <div class="actions"><button class="primary" onclick="saveProduct()">Save Product</button><button class="secondary" onclick="clearProductForm()">Clear</button></div>
+   <hr style="border:0;border-top:1px solid var(--line);margin:20px 0">
+   <h3>Stock Adjustment</h3>
+   <label>Select Product *</label><select id="adjustProduct"><option value="">Choose a product</option></select>
+   <div class="form-grid">
+    <div><label>Adjustment Date *</label><input id="adjDate" type="date"></div>
+    <div><label>Adjustment Type *</label><select id="adjType"><option value="in">Stock Increase (+)</option><option value="out">Stock Decrease (−)</option></select></div>
+    <div><label>Quantity *</label><input id="adjQty" type="number" min="1" step="1" placeholder="Enter quantity"></div>
+    <div><label>Current Balance</label><input id="currentBalance" readonly value="—"></div>
+    <div class="full"><label>Remarks</label><textarea id="remarks" rows="2" placeholder="Reason for adjustment"></textarea></div>
+   </div>
+   <p><b>Balance after adjustment:</b> <span id="afterBalance">—</span></p>
+   <div class="actions"><button class="primary" onclick="adjustStock()">Save Adjustment</button></div>
+   <p class="notice">Removing a product is available in the product list. Products with adjustment history cannot be permanently removed; they can be kept with zero stock instead.</p>
+  </section>
+  <section>
+   <div class="panel" style="margin-bottom:16px">
+    <h3>Product Stock</h3><div class="toolbar"><input id="productSearch" placeholder="Search product or code..." oninput="renderProducts()"></div>
+    <div id="products" class="product-grid"></div>
+   </div>
+   <div class="panel">
+    <h3>Stock Adjustment History</h3>
+    <div class="toolbar"><input id="historySearch" placeholder="Search product / remarks..." oninput="renderHistory()"><input id="historyDate" type="date" onchange="renderHistory()"><button class="secondary" onclick="clearHistoryFilter()">Clear</button><button class="primary" onclick="exportCSV()">Export CSV</button></div>
+    <div class="table-wrap"><table><thead><tr><th>Date</th><th>Product</th><th>Type</th><th>Qty</th><th>Previous</th><th>New Balance</th><th>Remarks</th></tr></thead><tbody id="historyRows"></tbody></table></div>
+    <div id="historyEmpty" class="empty" hidden>No adjustments recorded yet.</div>
+   </div>
+  </section>
+ </div>
+</main>
+</div>
+<script>
+const KEY='manik_stock_adjustment_v1';
+let db={products:[],history:[]},pendingImage='';
+const $=id=>document.getElementById(id);
+function load(){try{db=JSON.parse(localStorage.getItem(KEY))||db}catch(e){db={products:[],history:[]}}}
+function persist(){localStorage.setItem(KEY,JSON.stringify(db))}
+function login(){if($('username').value.trim()==='manik' && $('password').value==='9969'){$('loginError').textContent='';$('login').hidden=true;$('app').hidden=false;load();$('adjDate').value=new Date().toISOString().slice(0,10);renderAll()}else $('loginError').textContent='Incorrect username or password.'}
+function logout(){$('app').hidden=true;$('login').hidden=false;$('username').value='';$('password').value=''}
+$('username').addEventListener('keydown',e=>{if(e.key==='Enter')login()});
+function previewImage(e){const f=e.target.files[0];if(!f)return;if(!f.type.startsWith('image/')){alert('Please choose an image file.');return}const r=new FileReader();r.onload=()=>{pendingImage=r.result;$('imagePreview').src=pendingImage;$('imagePreview').hidden=false};r.readAsDataURL(f)}
+function saveProduct(){const name=$('pName').value.trim(),code=$('pCode').value.trim(),stock=Number($('pStock').value);if(!name){alert('Enter product name.');return}if(!Number.isInteger(stock)||stock<0){alert('Opening stock must be a whole number of 0 or more.');return}
+if(db.products.some(p=>p.code&&code&&p.code.toLowerCase()===code.toLowerCase())){alert('This item code already exists.');return}
+db.products.push({id:crypto.randomUUID?crypto.randomUUID():String(Date.now()),name,code,stock,image:pendingImage});persist();clearProductForm();renderAll()}
+function clearProductForm(){$('pName').value='';$('pCode').value='';$('pStock').value=0;$('pImage').value='';$('imagePreview').hidden=true;$('imagePreview').src='';pendingImage=''}
+function removeProduct(id){const p=db.products.find(x=>x.id===id);if(!p)return;if(db.history.some(h=>h.productId===id)){alert('This product has adjustment history and cannot be deleted. Set its stock to zero using a stock decrease adjustment if needed.');return}if(confirm('Remove '+p.name+' from product list?')){db.products=db.products.filter(x=>x.id!==id);persist();renderAll()}}
+function renderAll(){renderProducts();renderSelect();renderStats();renderHistory();updateBalance()}
+function renderStats(){$('totalProducts').textContent=db.products.length;$('totalQty').textContent=db.products.reduce((s,p)=>s+p.stock,0);$('lowStock').textContent=db.products.filter(p=>p.stock<=5).length}
+function renderProducts(){const q=$('productSearch').value.toLowerCase();const list=db.products.filter(p=>(p.name+' '+p.code).toLowerCase().includes(q));$('products').innerHTML=list.length?list.map(p=>`<div class="product"><img src="${p.image||''}" onerror="this.style.visibility='hidden'" alt=""><div class="info"><b>${esc(p.name)}</b><small>${esc(p.code||'No item code')}</small><div class="balance">Stock: ${p.stock}</div><button class="danger" style="padding:6px 8px;margin-top:7px;font-size:11px" onclick="removeProduct('${p.id}')">Remove</button></div></div>`).join(''):'<div class="empty">No products found. Add a product to begin.</div>'}
+function renderSelect(){const old=$('adjustProduct').value;$('adjustProduct').innerHTML='<option value="">Choose a product</option>'+db.products.map(p=>`<option value="${p.id}">${esc(p.name)}${p.code?' ('+esc(p.code)+')':''}</option>`).join('');if(db.products.some(p=>p.id===old))$('adjustProduct').value=old}
+function updateBalance(){const p=db.products.find(x=>x.id===$('adjustProduct').value);const qty=Number($('adjQty').value)||0;$('currentBalance').value=p?p.stock:'—';$('afterBalance').textContent=p?(p.stock+( $('adjType').value==='in'?qty:-qty)):'—'}
+$('adjustProduct').addEventListener('change',updateBalance);$('adjQty').addEventListener('input',updateBalance);$('adjType').addEventListener('change',updateBalance);
+function adjustStock(){const p=db.products.find(x=>x.id===$('adjustProduct').value),date=$('adjDate').value,type=$('adjType').value,qty=Number($('adjQty').value),remarks=$('remarks').value.trim();if(!p){alert('Select a product.');return}if(!date){alert('Select adjustment date.');return}if(!Number.isInteger(qty)||qty<=0){alert('Quantity must be a whole number greater than zero.');return}const previous=p.stock,next=previous+(type==='in'?qty:-qty);if(next<0){alert('Insufficient stock. Stock balance cannot be negative.');return}p.stock=next;db.history.unshift({id:String(Date.now()),productId:p.id,product:p.name,date,type,qty,previous,balance:next,remarks});persist();$('adjQty').value='';$('remarks').value='';renderAll();alert('Stock adjustment saved successfully.')}
+function renderHistory(){const q=$('historySearch').value.toLowerCase(),d=$('historyDate').value;const rows=db.history.filter(h=>(!d||h.date===d)&&(`${h.product} ${h.remarks}`.toLowerCase().includes(q)));$('historyRows').innerHTML=rows.map(h=>`<tr><td>${esc(h.date)}</td><td>${esc(h.product)}</td><td class="${h.type==='in'?'plus':'minus'}">${h.type==='in'?'Increase':'Decrease'}</td><td>${h.type==='in'?'+':'−'}${h.qty}</td><td>${h.previous}</td><td><b>${h.balance}</b></td><td>${esc(h.remarks||'—')}</td></tr>`).join('');$('historyEmpty').hidden=rows.length!==0}
+function clearHistoryFilter(){$('historySearch').value='';$('historyDate').value='';renderHistory()}
+function exportCSV(){if(!db.history.length){alert('No history to export.');return}const rows=[['Date','Product','Type','Quantity','Previous Balance','New Balance','Remarks'],...db.history.map(h=>[h.date,h.product,h.type==='in'?'Increase':'Decrease',h.qty,h.previous,h.balance,h.remarks])];const csv='\ufeff'+rows.map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\r\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8;'}));a.download='stock-adjustment-history.csv';a.click();URL.revokeObjectURL(a.href)}
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+</script>
+</body>
+</html>
